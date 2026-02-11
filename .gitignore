@@ -127,3 +127,11 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Project large artifacts / datasets
+ckpts
+ckpts/
+data/
+notebook/models/
+*.onnx
+*.engine

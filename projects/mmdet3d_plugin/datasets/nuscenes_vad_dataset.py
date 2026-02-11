@@ -1288,11 +1288,34 @@ class VADCustomNuScenesDataset(NuScenesDataset):
                 - ann_info (dict): Annotation info.
         """
         info = self.data_infos[index]
+
+        def _resolve_nuscenes_path(path):
+            if not isinstance(path, str):
+                return path
+            if os.path.isabs(path):
+                for prefix in ('/data1/nuscenes/', '/data/nuscenes/'):
+                    if path.startswith(prefix):
+                        rel_path = path[len(prefix):]
+                        return os.path.normpath(os.path.join(self.data_root, rel_path))
+                return path
+            rel_path = path
+            for prefix in ('./data/nuscenes/', 'data/nuscenes/'):
+                if rel_path.startswith(prefix):
+                    rel_path = rel_path[len(prefix):]
+                    break
+            return os.path.normpath(os.path.join(self.data_root, rel_path))
+
+        sweeps = copy.deepcopy(info['sweeps'])
+        for sweep in sweeps:
+            if isinstance(sweep, dict) and 'data_path' in sweep:
+                sweep['data_path'] = _resolve_nuscenes_path(sweep['data_path'])
+
+        lidar_path = _resolve_nuscenes_path(info['lidar_path'])
         # standard protocal modified from SECOND.Pytorch
         input_dict = dict(
             sample_idx=info['token'],
-            pts_filename=info['lidar_path'],
-            sweeps=info['sweeps'],
+            pts_filename=lidar_path,
+            sweeps=sweeps,
             ego2global_translation=info['ego2global_translation'],
             ego2global_rotation=info['ego2global_rotation'],
             lidar2ego_translation=info['lidar2ego_translation'],
@@ -1325,7 +1348,8 @@ class VADCustomNuScenesDataset(NuScenesDataset):
             input_dict["camera2ego"] = []
             input_dict["camera_intrinsics"] = []
             for cam_type, cam_info in info['cams'].items():
-                image_paths.append(cam_info['data_path'])
+                img_path = _resolve_nuscenes_path(cam_info['data_path'])
+                image_paths.append(img_path)
                 # obtain lidar to image transformation matrix
                 lidar2cam_r = np.linalg.inv(cam_info['sensor2lidar_rotation'])
                 lidar2cam_t = cam_info[
